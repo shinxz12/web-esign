@@ -157,8 +157,8 @@
             <li>Bạn tải file, lưu vào hệ thống, cập nhật trạng thái đơn hàng/hợp đồng theo <code>external_ref</code>.</li>
           </ol>
           <div class="note">
-            Mọi endpoint nằm dưới <code>/v1</code> của máy chủ Web Signer (ví dụ dưới đây dùng
-            <code>https://ky.example.vn</code> — thay bằng địa chỉ thật). Đặc tả máy đọc được: <a href="/docs">/docs</a> (OpenAPI).
+            Mọi endpoint nằm dưới <code>https://web-signer.btngoc.io.vn/v1</code>.
+            Đặc tả máy đọc được: <a href="/docs">/docs</a> (OpenAPI).
           </div>
         </section>
 
@@ -170,7 +170,7 @@
             lúc tạo — lưu vào kho bí mật (Vault, biến môi trường), không đưa vào mã nguồn hay trình duyệt.
             Khoá gắn với một tổ chức: mọi tài liệu tạo bằng khoá đó thuộc tổ chức đó.
           </p>
-          <pre>curl -H "Authorization: Bearer $WEBSIGNER_KEY" https://ky.example.vn/v1/usage</pre>
+          <pre>curl -H "Authorization: Bearer $WEBSIGNER_KEY" https://web-signer.btngoc.io.vn/v1/usage</pre>
 
           <h3>Idempotency — tránh tạo trùng khi gọi lại</h3>
           <p>
@@ -193,7 +193,7 @@
         <section id="tao-tai-lieu">
           <h2>3. Tạo và gửi tài liệu</h2>
           <p><code>POST /v1/documents</code> nhận <code>multipart/form-data</code> gồm <code>file</code> (PDF) và <code>data</code> (chuỗi JSON).</p>
-          <pre>curl -X POST https://ky.example.vn/v1/documents \
+          <pre>curl -X POST https://web-signer.btngoc.io.vn/v1/documents \
   -H "Authorization: Bearer $WEBSIGNER_KEY" \
   -H "Idempotency-Key: order-1001" \
   -F "file=@hop-dong.pdf;type=application/pdf" \
@@ -257,7 +257,7 @@
             <li>Trang ký báo kết quả cho trang cha bằng <code>postMessage</code>:</li>
           </ol>
           <pre>window.addEventListener("message", (event) =&gt; {
-  if (event.origin !== "https://ky.example.vn") return;      // luôn kiểm origin
+  if (event.origin !== "https://web-signer.btngoc.io.vn") return;      // luôn kiểm origin
   const msg = event.data;
   if (msg?.source !== "websigner") return;
   // msg.type: "websigner.loaded" | "websigner.signed" | "websigner.approved" | "websigner.declined"
@@ -336,7 +336,7 @@ WebSigner-Signature: t=1796459400,v1=5257a869e7ecebeda32affa62cdca3fa51cad7e77a0
       "recipients": [ { "id": "rcp_…", "name": "Nguyễn Văn A", "status": "signed", "signature": { … } } ]
     },
     "file": {
-      "url": "https://ky.example.vn/v1/files/doc_1a2b3c4d5e6f7081.2.1797064200.Xk2…",
+      "url": "https://web-signer.btngoc.io.vn/v1/files/doc_1a2b3c4d5e6f7081.2.1797064200.Xk2…",
       "revision": 2,
       "expires_at": "2026-12-12T08:30:00+00:00"
     }
@@ -412,7 +412,7 @@ app.post("/hooks/websigner", express.raw({ type: "application/json" }), (req, re
           <h3>Cách 2 — qua API (bất cứ lúc nào)</h3>
           <pre>curl -fSL -H "Authorization: Bearer $WEBSIGNER_KEY" \
   -o hop-dong-da-ky.pdf \
-  "https://ky.example.vn/v1/documents/doc_1a2b3c4d5e6f7081/file?download=true"</pre>
+  "https://web-signer.btngoc.io.vn/v1/documents/doc_1a2b3c4d5e6f7081/file?download=true"</pre>
           <table>
             <tr><th>Endpoint</th><th>Việc</th></tr>
             <tr><td><code>GET /v1/documents/{id}/file?revision=&amp;download=true</code></td><td>Bản mới nhất, hoặc revision bất kỳ (0 = bản gốc chưa ký).</td></tr>
