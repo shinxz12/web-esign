@@ -366,6 +366,7 @@ async function renderWebhooksSection(wrapper) {
           }
         },
       },
+      "Gửi thử nghiệm"
     );
 
     const secretBtn = el(
@@ -1102,6 +1103,7 @@ def verify_signature(secret: str, header_value: str, raw_body: bytes) -> bool:
       el(
         "div",
         {},
+        el("a", { href: "/developers.html", target: "_blank", rel: "noopener", className: "button primary", style: { marginRight: "8px" } }, "Hướng dẫn tích hợp"),
         el("a", { href: "/docs", target: "_blank", rel: "noopener", className: "button", style: { marginRight: "8px" } }, "Tài liệu Swagger"),
         el("a", { href: "/redoc", target: "_blank", rel: "noopener", className: "button" }, "Tài liệu ReDoc")
       )

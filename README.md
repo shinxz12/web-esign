@@ -208,7 +208,11 @@ agent của người dùng ký hộ được. Ký tay chạy trọn trong iframe
 Sự kiện: `document.sent|completed|declined|voided|expired`,
 `recipient.viewed|signed|approved|declined`. Thân là
 `{"id","type","created_at","data":{"document":…,"recipient":…}}` — không
-bao giờ chứa liên kết ký. Kiểm chữ ký trước khi tin:
+bao giờ chứa liên kết ký. Riêng `document.completed` có thêm
+`data.file = {"url","revision","expires_at"}`: liên kết tải bản PDF đã ký,
+không cần khoá API, sống 7 ngày (HMAC khoá server, không lưu DB; hết hạn trả
+410 `link_expired` — khi đó tải qua `GET /v1/documents/{id}/file`). Hướng dẫn
+tích hợp đầy đủ cho bên thứ ba ở `/developers.html`. Kiểm chữ ký trước khi tin:
 
 ```python
 import hashlib, hmac

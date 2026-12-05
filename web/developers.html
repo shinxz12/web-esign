@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hướng dẫn tích hợp — Web Signer API</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #eceef1;
+        --surface: #ffffff;
+        --surface-2: #f5f6f8;
+        --border: #d6dae0;
+        --fg: #1a1f26;
+        --muted: #5a6472;
+        --accent: #23408e;
+        --accent-soft: #e8edf8;
+        --warning: #8f5400;
+        --warning-soft: #fdf3e1;
+        --warning-line: #e9c98c;
+        --code-bg: #10151d;
+        --code-fg: #e3e8ef;
+      }
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font: 15px/1.6 "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+      }
+      a { color: var(--accent); }
+      header.top {
+        background: var(--surface);
+        border-bottom: 1px solid var(--border);
+        padding: 14px 24px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+      header.top strong { font-size: 17px; }
+      header.top nav a { margin-left: 16px; text-decoration: none; }
+      .layout {
+        display: grid;
+        grid-template-columns: 240px minmax(0, 1fr);
+        gap: 24px;
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 24px;
+      }
+      aside.toc {
+        position: sticky;
+        top: 16px;
+        align-self: start;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 14px 16px;
+        font-size: 14px;
+      }
+      aside.toc ol { margin: 0; padding-left: 20px; }
+      aside.toc li { margin: 4px 0; }
+      aside.toc a { text-decoration: none; }
+      main section {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 20px 28px;
+        margin-bottom: 20px;
+      }
+      h1 { font-size: 26px; margin: 0 0 6px; }
+      h2 { font-size: 20px; margin: 0 0 12px; scroll-margin-top: 16px; }
+      h3 { font-size: 16px; margin: 20px 0 8px; }
+      .lead { color: var(--muted); margin: 0; }
+      pre {
+        background: var(--code-bg);
+        color: var(--code-fg);
+        border-radius: 8px;
+        padding: 14px 16px;
+        overflow-x: auto;
+        font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+      code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92em; }
+      p code, li code, td code {
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        padding: 0 4px;
+      }
+      table { border-collapse: collapse; width: 100%; margin: 8px 0 12px; font-size: 14px; }
+      th, td { border: 1px solid var(--border); padding: 6px 10px; text-align: left; vertical-align: top; }
+      th { background: var(--surface-2); }
+      .note {
+        background: var(--accent-soft);
+        border-left: 4px solid var(--accent);
+        border-radius: 6px;
+        padding: 10px 14px;
+        margin: 12px 0;
+      }
+      .warn {
+        background: var(--warning-soft);
+        border-left: 4px solid var(--warning-line);
+        color: var(--fg);
+        border-radius: 6px;
+        padding: 10px 14px;
+        margin: 12px 0;
+      }
+      .warn strong { color: var(--warning); }
+      ol.flow li { margin: 6px 0; }
+      @media (max-width: 860px) {
+        .layout { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+        aside.toc { position: static; }
+        main section { padding: 16px; }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <strong>Web Signer · Hướng dẫn tích hợp</strong>
+      <nav>
+        <a href="/docs">OpenAPI (Swagger)</a>
+        <a href="/redoc">ReDoc</a>
+        <a href="/#/developers">Khoá API &amp; Webhook</a>
+      </nav>
+    </header>
+
+    <div class="layout">
+      <aside class="toc">
+        <ol>
+          <li><a href="#tong-quan">Tổng quan</a></li>
+          <li><a href="#xac-thuc">Xác thực &amp; quy ước</a></li>
+          <li><a href="#tao-tai-lieu">Tạo và gửi tài liệu</a></li>
+          <li><a href="#lien-ket-ky">Liên kết ký &amp; nhúng iframe</a></li>
+          <li><a href="#trang-thai">Theo dõi trạng thái</a></li>
+          <li><a href="#webhook">Webhook</a></li>
+          <li><a href="#tai-file">Tải bản đã ký</a></li>
+          <li><a href="#loi">Mã lỗi</a></li>
+          <li><a href="#checklist">Checklist go-live</a></li>
+        </ol>
+      </aside>
+
+      <main>
+        <section id="tong-quan">
+          <h1>Tích hợp ký hợp đồng điện tử vào hệ thống của bạn</h1>
+          <p class="lead">
+            Tài liệu dành cho đội kỹ thuật của đối tác (ERP, CRM, phần mềm bán hàng…) muốn tạo hợp đồng,
+            gửi cho khách ký số/ký tay và nhận lại bản PDF đã ký một cách tự động.
+          </p>
+          <h3>Luồng tích hợp chuẩn</h3>
+          <ol class="flow">
+            <li>Quản trị viên tạo <strong>khoá API</strong> và đăng ký <strong>webhook</strong> ở mục <a href="/#/developers">Nhà phát triển</a>.</li>
+            <li>Backend của bạn gọi <code>POST /v1/documents</code> với PDF + danh sách người nhận, <code>"send": true</code>.</li>
+            <li>Người nhận ký qua email mời hoặc qua <code>signing_url</code> bạn gửi/nhúng.</li>
+            <li>Web Signer gọi webhook của bạn ở mỗi bước; khi xong, sự kiện <code>document.completed</code> kèm <strong>liên kết tải PDF đã ký</strong>.</li>
+            <li>Bạn tải file, lưu vào hệ thống, cập nhật trạng thái đơn hàng/hợp đồng theo <code>external_ref</code>.</li>
+          </ol>
+          <div class="note">
+            Mọi endpoint nằm dưới <code>/v1</code> của máy chủ Web Signer (ví dụ dưới đây dùng
+            <code>https://ky.example.vn</code> — thay bằng địa chỉ thật). Đặc tả máy đọc được: <a href="/docs">/docs</a> (OpenAPI).
+          </div>
+        </section>
+
+        <section id="xac-thuc">
+          <h2>2. Xác thực &amp; quy ước</h2>
+          <h3>Khoá API</h3>
+          <p>
+            Gửi khoá trong header <code>Authorization: Bearer wsk_live_…</code>. Khoá chỉ hiển thị <strong>một lần</strong>
+            lúc tạo — lưu vào kho bí mật (Vault, biến môi trường), không đưa vào mã nguồn hay trình duyệt.
+            Khoá gắn với một tổ chức: mọi tài liệu tạo bằng khoá đó thuộc tổ chức đó.
+          </p>
+          <pre>curl -H "Authorization: Bearer $WEBSIGNER_KEY" https://ky.example.vn/v1/usage</pre>
+
+          <h3>Idempotency — tránh tạo trùng khi gọi lại</h3>
+          <p>
+            Thêm header <code>Idempotency-Key</code> (1–200 ký tự, ví dụ mã đơn hàng) cho <code>POST /v1/documents</code>.
+            Trong 24 giờ, gọi lại cùng khoá trả về đúng tài liệu cũ kèm header <code>Idempotent-Replayed: true</code>;
+            cùng khoá nhưng khác nội dung trả <code>422 idempotency_mismatch</code>. Nhờ vậy có thể retry an toàn khi timeout mạng.
+          </p>
+
+          <h3>Giới hạn tần suất</h3>
+          <p>
+            Theo gói dịch vụ (60 / 600 / 3000 request mỗi phút cho free / business / enterprise). Vượt giới hạn trả
+            <code>429 rate_limited</code> kèm header <code>Retry-After</code> (giây) — chờ đúng số giây đó rồi gọi lại.
+          </p>
+
+          <h3>Định dạng lỗi</h3>
+          <p>Mọi lỗi có dạng dưới đây. Rẽ nhánh theo <code>code</code> (ổn định), không theo <code>detail</code> (thông điệp tiếng Việt, có thể đổi).</p>
+          <pre>{ "detail": "Không tìm thấy tài liệu", "code": "not_found" }</pre>
+        </section>
+
+        <section id="tao-tai-lieu">
+          <h2>3. Tạo và gửi tài liệu</h2>
+          <p><code>POST /v1/documents</code> nhận <code>multipart/form-data</code> gồm <code>file</code> (PDF) và <code>data</code> (chuỗi JSON).</p>
+          <pre>curl -X POST https://ky.example.vn/v1/documents \
+  -H "Authorization: Bearer $WEBSIGNER_KEY" \
+  -H "Idempotency-Key: order-1001" \
+  -F "file=@hop-dong.pdf;type=application/pdf" \
+  -F 'data={
+    "title": "Hợp đồng dịch vụ số 1001",
+    "external_ref": "ORDER-1001",
+    "metadata": { "customer_id": "C-778" },
+    "expires_in_days": 14,
+    "send": true,
+    "recipients": [
+      { "name": "Kế toán trưởng", "email": "kt@congty.vn", "role": "approver", "order": 1 },
+      { "name": "Nguyễn Văn A", "email": "a@khachhang.vn", "tax_code": "0101234567",
+        "order": 2, "field": { "page": 0, "box": [65, 383, 230, 473] } },
+      { "name": "Trần Thị B", "email": "b@khachhang.vn", "method": "handwritten", "order": 2 }
+    ]
+  }'</pre>
+
+          <h3>Trường của <code>data</code></h3>
+          <table>
+            <tr><th>Trường</th><th>Kiểu</th><th>Ý nghĩa</th></tr>
+            <tr><td><code>title</code></td><td>string ≤ 300</td><td>Tiêu đề; mặc định lấy tên tệp.</td></tr>
+            <tr><td><code>message</code></td><td>string ≤ 2000</td><td>Lời nhắn hiển thị cho người nhận.</td></tr>
+            <tr><td><code>external_ref</code></td><td>string ≤ 200</td><td>Mã bên bạn (đơn hàng, hợp đồng) — dùng để đối soát và tìm kiếm.</td></tr>
+            <tr><td><code>metadata</code></td><td>object</td><td>Tối đa 50 cặp khoá–giá trị chuỗi (khoá 1–40, giá trị ≤ 500 ký tự). Trả lại nguyên vẹn trong API và webhook.</td></tr>
+            <tr><td><code>expires_at</code> | <code>expires_in_days</code></td><td>ISO 8601 có múi giờ | 1–365</td><td>Hạn ký. Quá hạn tài liệu chuyển <code>expired</code>.</td></tr>
+            <tr><td><code>send</code></td><td>bool</td><td><code>true</code>: gửi ngay. <code>false</code>: giữ bản nháp, gửi sau bằng <code>POST /v1/documents/{id}/send</code>.</td></tr>
+            <tr><td><code>recipients[]</code></td><td>array</td><td>Người nhận — xem bảng dưới.</td></tr>
+          </table>
+
+          <h3>Người nhận (<code>recipients[]</code>)</h3>
+          <table>
+            <tr><th>Trường</th><th>Ý nghĩa</th></tr>
+            <tr><td><code>name</code></td><td>Bắt buộc. Với ký số, tên phải khớp CN trên chứng thư số.</td></tr>
+            <tr><td><code>email</code></td><td>Nếu có, Web Signer tự gửi email mời/nhắc/hoàn tất.</td></tr>
+            <tr><td><code>tax_code</code></td><td>MST/CCCD để đối chiếu với chứng thư khi ký số.</td></tr>
+            <tr><td><code>role</code></td><td><code>signer</code> (mặc định) hoặc <code>approver</code> (chỉ duyệt, không có ô ký).</td></tr>
+            <tr><td><code>method</code></td><td><code>digital</code> (mặc định, ký số bằng USB token/HSM) hoặc <code>handwritten</code> (vẽ/tải ảnh chữ ký, không cần token).</td></tr>
+            <tr><td><code>order</code></td><td>1–100. Nhóm có số nhỏ hơn xử lý trước; cùng số thì ký song song.</td></tr>
+            <tr><td><code>field</code></td><td>Ô ký đặt sẵn: <code>{"page": 0, "box": [x1, y1, x2, y2]}</code>. Toạ độ điểm PDF (1/72 inch), gốc <strong>dưới-trái</strong>, <code>page</code> đếm từ 0; rộng 40–1200pt, cao 20–800pt. Bỏ trống thì người ký tự chọn vị trí.</td></tr>
+          </table>
+          <div class="note">
+            Phản hồi <code>201</code> là đối tượng tài liệu đầy đủ (giống <code>GET /v1/documents/{id}</code>), có
+            <code>id</code> dạng <code>doc_…</code> — lưu lại cùng <code>external_ref</code> của bạn.
+          </div>
+        </section>
+
+        <section id="lien-ket-ky">
+          <h2>4. Liên kết ký &amp; nhúng iframe</h2>
+          <p>
+            Trong phản hồi, mỗi người nhận còn đang chờ có <code>recipients[].signing_url</code>. Bạn có thể
+            để Web Signer gửi email, hoặc tự gửi liên kết qua SMS/Zalo/app của bạn.
+          </p>
+          <div class="warn">
+            <strong>Liên kết ký là bí mật</strong> — ai có liên kết đều mở được trang ký. Không ghi log, không đưa vào URL công khai.
+            Nghi bị lộ: <code>POST /v1/documents/{id}/recipients/{rid}/rotate-link</code> để thu hồi và cấp liên kết mới.
+          </div>
+          <h3>Nhúng trang ký vào web của bạn</h3>
+          <ol>
+            <li>Khai origin của bạn ở <a href="/#/developers">Nhà phát triển → Nhúng trang ký</a> (đúng dạng <code>https://host[:port]</code>, tối đa 10).</li>
+            <li>Backend lấy <code>signing_url</code> qua API rồi đặt vào <code>&lt;iframe src="…"&gt;</code>. Không dựng liên kết ở trình duyệt.</li>
+            <li>Trang ký báo kết quả cho trang cha bằng <code>postMessage</code>:</li>
+          </ol>
+          <pre>window.addEventListener("message", (event) =&gt; {
+  if (event.origin !== "https://ky.example.vn") return;      // luôn kiểm origin
+  const msg = event.data;
+  if (msg?.source !== "websigner") return;
+  // msg.type: "websigner.loaded" | "websigner.signed" | "websigner.approved" | "websigner.declined"
+  // msg.document_id, msg.recipient_id, msg.document_status
+  refreshUi(msg);   // chỉ là gợi ý cập nhật giao diện — trạng thái thật lấy từ webhook/API
+});</pre>
+        </section>
+
+        <section id="trang-thai">
+          <h2>5. Theo dõi trạng thái</h2>
+          <table>
+            <tr><th>Trạng thái tài liệu</th><th>Ý nghĩa</th></tr>
+            <tr><td><code>draft</code></td><td>Bản nháp, chưa gửi.</td></tr>
+            <tr><td><code>in_progress</code></td><td>Đã gửi, đang chờ người nhận.</td></tr>
+            <tr><td><code>completed</code></td><td>Mọi người nhận đã ký/duyệt. Trạng thái cuối.</td></tr>
+            <tr><td><code>declined</code></td><td>Có người từ chối (<code>recipients[].decline_reason</code>). Trạng thái cuối.</td></tr>
+            <tr><td><code>voided</code></td><td>Bên gửi huỷ (<code>void_reason</code>). Trạng thái cuối.</td></tr>
+            <tr><td><code>expired</code></td><td>Quá hạn ký. Trạng thái cuối.</td></tr>
+          </table>
+          <table>
+            <tr><th>Endpoint</th><th>Việc</th></tr>
+            <tr><td><code>GET /v1/documents/{id}</code></td><td>Chi tiết, kèm <code>signing_url</code> của người còn chờ.</td></tr>
+            <tr><td><code>GET /v1/documents?status=&amp;q=&amp;external_ref=&amp;limit=&amp;cursor=</code></td><td>Danh sách mới nhất trước; trả <code>{"items": […], "next_cursor": "…"}</code>, truyền <code>next_cursor</code> vào <code>cursor</code> để lấy trang sau.</td></tr>
+            <tr><td><code>POST /v1/documents/{id}/recipients/{rid}/remind</code></td><td>Gửi lại email mời.</td></tr>
+            <tr><td><code>POST /v1/documents/{id}/void</code></td><td>Huỷ, body <code>{"reason": "…"}</code>.</td></tr>
+            <tr><td><code>GET /v1/usage</code></td><td>Gói, hạn mức, lượt dùng.</td></tr>
+          </table>
+          <p>Ưu tiên webhook thay vì polling. Nếu buộc phải polling, giãn cách ≥ 1 phút và chỉ hỏi tài liệu chưa ở trạng thái cuối.</p>
+        </section>
+
+        <section id="webhook">
+          <h2>6. Webhook</h2>
+          <p>
+            Đăng ký URL nhận ở <a href="/#/developers">Nhà phát triển → Webhooks</a>. URL phải là <strong>HTTPS công cộng</strong>
+            (không IP nội bộ, không redirect). Sau khi tạo, bấm <em>Xem secret</em> để lấy secret <code>whsec_…</code>
+            và <em>Gửi thử nghiệm</em> để kiểm tra kết nối.
+          </p>
+
+          <h3>Sự kiện</h3>
+          <table>
+            <tr><th>Loại</th><th>Khi nào</th></tr>
+            <tr><td><code>document.sent</code></td><td>Tài liệu được gửi cho người nhận.</td></tr>
+            <tr><td><code>recipient.viewed</code></td><td>Người nhận mở trang ký lần đầu.</td></tr>
+            <tr><td><code>recipient.signed</code> / <code>recipient.approved</code></td><td>Một người ký / duyệt xong (<code>data.recipient</code> là người đó).</td></tr>
+            <tr><td><code>recipient.declined</code></td><td>Một người từ chối.</td></tr>
+            <tr><td><code>document.completed</code></td><td>Tất cả đã xong — <strong>kèm liên kết tải PDF đã ký</strong>.</td></tr>
+            <tr><td><code>document.declined</code> / <code>document.voided</code> / <code>document.expired</code></td><td>Tài liệu kết thúc không thành công.</td></tr>
+            <tr><td><code>webhook.test</code></td><td>Nút “Gửi thử nghiệm”.</td></tr>
+          </table>
+
+          <h3>Ví dụ <code>document.completed</code></h3>
+          <pre>POST /hooks/websigner HTTP/1.1
+Content-Type: application/json
+webhook-id: evt_3f9a0c1d2b4e5f60
+webhook-timestamp: 1796459400
+webhook-signature: v1,K5oZfzN95Z9UVu1EsfQmfVNQhnkZ2pj9o9NDN/H/pI4=
+WebSigner-Event: document.completed
+WebSigner-Event-Id: evt_3f9a0c1d2b4e5f60
+WebSigner-Delivery: whd_8c1b2a3d4e5f6071
+WebSigner-Signature: t=1796459400,v1=5257a869e7ecebeda32affa62cdca3fa51cad7e77a0e56ff536d0ce8e108d8bd
+
+{
+  "id": "evt_3f9a0c1d2b4e5f60",
+  "type": "document.completed",
+  "created_at": "2026-12-05T08:30:00+00:00",
+  "tenant_id": "org_680581878b81e4dc",
+  "data": {
+    "document": {
+      "id": "doc_1a2b3c4d5e6f7081",
+      "title": "Hợp đồng dịch vụ số 1001",
+      "status": "completed",
+      "revision": 2,
+      "external_ref": "ORDER-1001",
+      "metadata": { "customer_id": "C-778" },
+      "completed_at": "2026-12-05T08:30:00+00:00",
+      "recipients": [ { "id": "rcp_…", "name": "Nguyễn Văn A", "status": "signed", "signature": { … } } ]
+    },
+    "file": {
+      "url": "https://ky.example.vn/v1/files/doc_1a2b3c4d5e6f7081.2.1797064200.Xk2…",
+      "revision": 2,
+      "expires_at": "2026-12-12T08:30:00+00:00"
+    }
+  }
+}</pre>
+
+          <h3>Xác minh chữ ký (bắt buộc)</h3>
+          <p>
+            Mỗi request có hai chữ ký tương đương — chọn <strong>một</strong>. Luôn tính trên <strong>raw body</strong>
+            (byte nhận được, chưa parse JSON), so sánh thời gian hằng, và từ chối nếu timestamp lệch quá 5 phút.
+          </p>
+          <table>
+            <tr><th>Header</th><th>Thuật toán</th></tr>
+            <tr><td><code>WebSigner-Signature: t=&lt;ts&gt;,v1=&lt;hex&gt;</code></td><td><code>hex(HMAC-SHA256(key = chuỗi secret "whsec_…", msg = "&lt;ts&gt;." + body))</code></td></tr>
+            <tr><td><code>webhook-signature: v1,&lt;base64&gt;</code><br />(chuẩn <a href="https://www.standardwebhooks.com/">Standard Webhooks</a>)</td><td><code>base64(HMAC-SHA256(key = base64decode(phần sau "whsec_"), msg = "&lt;webhook-id&gt;.&lt;ts&gt;." + body))</code>. Trong lúc đổi secret, header có thể chứa nhiều chữ ký cách nhau bởi dấu cách — chấp nhận nếu khớp một.</td></tr>
+          </table>
+
+          <p><strong>Python</strong></p>
+          <pre>import hashlib, hmac, time
+
+def verify(secret: str, header: str, raw_body: bytes, tolerance: int = 300) -> bool:
+    parts = dict(p.split("=", 1) for p in header.split(","))   # WebSigner-Signature
+    ts = int(parts["t"])
+    if abs(time.time() - ts) > tolerance:
+        return False
+    expected = hmac.new(secret.encode(), f"{ts}.".encode() + raw_body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, parts["v1"])</pre>
+
+          <p><strong>Node.js (Express)</strong></p>
+          <pre>const crypto = require("crypto");
+
+app.post("/hooks/websigner", express.raw({ type: "application/json" }), (req, res) =&gt; {
+  const header = req.get("WebSigner-Signature") || "";
+  const parts = Object.fromEntries(header.split(",").map((p) =&gt; p.split("=", 2)));
+  const ts = Number(parts.t);
+  if (!ts || Math.abs(Date.now() / 1000 - ts) &gt; 300) return res.sendStatus(400);
+
+  const expected = crypto.createHmac("sha256", process.env.WEBSIGNER_WEBHOOK_SECRET)
+    .update(`${ts}.`).update(req.body).digest("hex");
+  const given = Buffer.from(parts.v1 || "", "hex");
+  if (given.length !== 32 || !crypto.timingSafeEqual(given, Buffer.from(expected, "hex"))) {
+    return res.sendStatus(401);
+  }
+
+  const event = JSON.parse(req.body);
+  queue.add(event);        // xử lý bất đồng bộ
+  res.sendStatus(200);     // trả 2xx ngay
+});</pre>
+
+          <h3>Gửi lại &amp; xử lý trùng</h3>
+          <ul>
+            <li>Trả <strong>2xx trong 10 giây</strong>; việc nặng (tải file, ghi DB) đẩy vào hàng đợi. Mọi mã khác hoặc timeout đều tính là thất bại.</li>
+            <li>Thất bại được gửi lại giãn dần 10 giây → 1 phút → 5 phút → 30 phút → 2 giờ → 6 giờ → 12 giờ (8 lần, ~21 giờ), rồi đánh dấu thất bại. Quản trị viên có thể bấm “Gửi lại” trong <em>Lịch sử gửi</em>.</li>
+            <li>Có thể nhận <strong>trùng</strong> cùng một sự kiện: lưu <code>id</code> (<code>evt_…</code>) đã xử lý và bỏ qua lần sau.</li>
+            <li>Thứ tự đến không được đảm bảo tuyệt đối — dựa vào <code>data.document.status</code>, không dựa vào thứ tự nhận.</li>
+            <li>Webhook không bao giờ chứa <code>signing_url</code>.</li>
+          </ul>
+        </section>
+
+        <section id="tai-file">
+          <h2>7. Tải bản đã ký</h2>
+          <h3>Cách 1 — liên kết trong <code>document.completed</code> (khuyên dùng)</h3>
+          <p>
+            <code>data.file.url</code> tải thẳng bản PDF đã ký mới nhất, <strong>không cần khoá API</strong>, hiệu lực
+            <strong>7 ngày</strong> (<code>data.file.expires_at</code>). Mỗi lần tải được ghi vào nhật ký kiểm toán của tài liệu.
+          </p>
+          <pre>curl -fSL -o "ORDER-1001-da-ky.pdf" "$FILE_URL"</pre>
+          <ul>
+            <li>Hết hạn: <code>410 link_expired</code>. Liên kết bị sửa hoặc tài liệu đã xoá: <code>404</code>.</li>
+            <li>Liên kết là bí mật như mật khẩu tạm — không ghi log, không chuyển cho trình duyệt người dùng cuối. Tải về và lưu vào kho của bạn.</li>
+          </ul>
+
+          <h3>Cách 2 — qua API (bất cứ lúc nào)</h3>
+          <pre>curl -fSL -H "Authorization: Bearer $WEBSIGNER_KEY" \
+  -o hop-dong-da-ky.pdf \
+  "https://ky.example.vn/v1/documents/doc_1a2b3c4d5e6f7081/file?download=true"</pre>
+          <table>
+            <tr><th>Endpoint</th><th>Việc</th></tr>
+            <tr><td><code>GET /v1/documents/{id}/file?revision=&amp;download=true</code></td><td>Bản mới nhất, hoặc revision bất kỳ (0 = bản gốc chưa ký).</td></tr>
+            <tr><td><code>GET /v1/documents/{id}/verify</code></td><td>Xác thực các chữ ký số trong bản mới nhất (chứng thư, thời điểm, toàn vẹn).</td></tr>
+            <tr><td><code>GET /v1/documents/{id}/audit</code></td><td>Nhật ký kiểm toán dạng chuỗi băm: <code>chain_valid</code>, <code>head</code>. Lưu <code>head</code> để phát hiện lịch sử bị viết lại.</td></tr>
+          </table>
+        </section>
+
+        <section id="loi">
+          <h2>8. Mã lỗi thường gặp</h2>
+          <table>
+            <tr><th>HTTP</th><th><code>code</code></th><th>Cách xử lý</th></tr>
+            <tr><td>400</td><td><code>invalid_expiry</code>, lỗi dữ liệu khác</td><td>Sửa request; đọc <code>detail</code> để biết trường sai.</td></tr>
+            <tr><td>401</td><td><code>unauthenticated</code>, <code>invalid_api_key</code></td><td>Thiếu header <code>Authorization</code>, hoặc khoá sai/đã thu hồi.</td></tr>
+            <tr><td>402</td><td><code>quota_exceeded</code></td><td>Hết hạn mức tài liệu của tháng — nâng gói hoặc chờ tháng sau.</td></tr>
+            <tr><td>404</td><td><code>not_found</code></td><td>Không tồn tại hoặc thuộc tổ chức khác (không phân biệt hai trường hợp).</td></tr>
+            <tr><td>409</td><td><code>idempotency_in_progress</code>, xung đột trạng thái</td><td>Request trước cùng khoá chưa xong, hoặc thao tác không hợp lệ với trạng thái hiện tại.</td></tr>
+            <tr><td>410</td><td><code>link_expired</code></td><td>Liên kết tải hết hạn — dùng <code>GET /v1/documents/{id}/file</code>.</td></tr>
+            <tr><td>413</td><td><code>file_too_large</code>, <code>request_too_large</code></td><td>PDF vượt dung lượng cho phép của gói.</td></tr>
+            <tr><td>422</td><td><code>idempotency_mismatch</code></td><td>Dùng lại <code>Idempotency-Key</code> cho nội dung khác.</td></tr>
+            <tr><td>429</td><td><code>rate_limited</code></td><td>Chờ theo <code>Retry-After</code>.</td></tr>
+            <tr><td>5xx</td><td>—</td><td>Retry với backoff; dùng <code>Idempotency-Key</code> khi tạo tài liệu.</td></tr>
+          </table>
+        </section>
+
+        <section id="checklist">
+          <h2>9. Checklist trước khi chạy thật</h2>
+          <ul>
+            <li>Khoá API nằm trong kho bí mật, chỉ backend dùng; có quy trình thu hồi/tạo lại.</li>
+            <li>Mọi <code>POST /v1/documents</code> có <code>Idempotency-Key</code> và <code>external_ref</code>.</li>
+            <li>Endpoint webhook: HTTPS công cộng, xác minh chữ ký trên raw body, kiểm timestamp, chống trùng theo <code>id</code>, trả 2xx nhanh.</li>
+            <li>Khi nhận <code>document.completed</code>: tải file từ <code>data.file.url</code> trong vòng 7 ngày, lưu kèm SHA-256; có đường dự phòng qua API.</li>
+            <li>Xử lý đủ các trạng thái cuối: <code>completed</code>, <code>declined</code>, <code>voided</code>, <code>expired</code>.</li>
+            <li>Không ghi log <code>signing_url</code>, <code>data.file.url</code>, secret webhook.</li>
+            <li>Đã bấm “Gửi thử nghiệm” và thấy request <code>webhook.test</code> được xác minh thành công.</li>
+          </ul>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

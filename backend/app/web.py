@@ -163,7 +163,7 @@ class BodyLimit:
         await self.app(scope, limited_receive, send)
 
 
-_SECRET_PATHS = re.compile(r"(/s/|/api/sign/|[?&]t=)[A-Za-z0-9_\-]{12,}")
+_SECRET_PATHS = re.compile(r"(/s/|/api/sign/|/v1/files/|[?&]t=)[A-Za-z0-9_.\-]{12,}")
 
 
 class RedactSecrets(logging.Filter):

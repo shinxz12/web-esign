@@ -180,6 +180,17 @@ async def document_file(
     return pdf_response(doc, data, served, download=download)
 
 
+@router.get(
+    "/files/{token}",
+    summary="Tải PDF bằng liên kết có hạn trong webhook document.completed (không cần khoá API)",
+)
+async def document_file_link(request: Request, token: str):
+    doc, data, served = await documents.file_by_link(
+        token, ip=client_ip(request), user_agent=user_agent(request)
+    )
+    return pdf_response(doc, data, served, download=True)
+
+
 @router.get("/documents/{doc_id}/audit", summary="Nhật ký kiểm toán dạng chuỗi băm")
 async def document_audit(doc_id: str, who: Principal = Depends(principal)):
     return await documents.audit_trail(who, doc_id)

@@ -11,6 +11,9 @@ Bỏ qua nhóm này khi chỉ muốn test nhanh:
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
 import json
 import os
 import pathlib
@@ -18,6 +21,8 @@ import shutil
 import subprocess
 import sys
 import uuid
+import time
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -555,6 +560,23 @@ def test_webhook_co_chu_ky_va_gui_lai_duoc(lab, pdf):
     completed = lab.hooks.events(doc["id"])[-1]
     assert completed["data"]["document"]["status"] == "completed"
     assert "signing_url" not in json.dumps(completed), "webhook không mang liên kết ký"
+
+    # Liên kết tải bản đã ký: không cần khoá API, đúng bản revision mới nhất.
+    link = completed["data"]["file"]
+    assert link["revision"] == completed["data"]["document"]["revision"] >= 1
+    path = urlsplit(link["url"]).path
+    anonymous = lab.main.client()
+    assert anonymous.download(path) == org_api.download(f"/v1/documents/{doc['id']}/file")
+    doc_id, revision, expires, sig = path.rsplit("/", 1)[1].split(".")
+    assert anonymous.get(f"/v1/files/{doc_id}.{revision}.{int(expires) + 1}.{sig}")[0] == 404, "sửa hạn"
+    assert anonymous.get(f"/v1/files/{doc_id}.0.{expires}.{sig}")[0] == 404, "đổi revision"
+    past = int(time.time()) - 60
+    key = hashlib.sha256(("e2e-" + "k" * 40).encode()).digest()  # WEBSIGNER_SECRET_KEY của Lab
+    past_sig = base64.urlsafe_b64encode(
+        hmac.new(key, f"file|{doc_id}|{revision}|{past}".encode(), hashlib.sha256).digest()
+    ).rstrip(b"=").decode()
+    status, body = anonymous.get(f"/v1/files/{doc_id}.{revision}.{past}.{past_sig}")
+    assert status == 410 and body["code"] == "link_expired"
 
     with lab.hooks.lock:
         requests = list(lab.hooks.requests)

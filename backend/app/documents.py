@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import hmac
 import hashlib
 import io
 import secrets
@@ -575,6 +576,53 @@ async def _event_payload(conn: db.Conn, doc_id: str, recipient_id: str | None = 
     return data
 
 
+# Phủ trọn chuỗi gửi lại webhook (~21 giờ) và còn dư để hệ thống nhận xử lý chậm.
+FILE_LINK_TTL = timedelta(days=7)
+
+
+def _file_link_sig(doc_id: str, revision: int, expires: int) -> str:
+    return security.derive_token("file", doc_id, revision, expires)
+
+
+def file_link(base_url: str, doc: dict) -> dict:
+    """Liên kết tải bản PDF mới nhất, không cần khoá API, hết hạn sau FILE_LINK_TTL.
+
+    Token = HMAC(khoá server, doc, revision, hạn) — không lưu DB; xoá tài liệu là liên kết chết.
+    """
+    expires_at = (_now() + FILE_LINK_TTL).replace(microsecond=0)
+    expires = int(expires_at.timestamp())
+    revision = doc["revision"]
+    token = f"{doc['id']}.{revision}.{expires}.{_file_link_sig(doc['id'], revision, expires)}"
+    return {"url": f"{base_url}/v1/files/{token}", "revision": revision, "expires_at": _iso(expires_at)}
+
+
+async def file_by_link(token: str, *, ip: str | None, user_agent: str | None) -> tuple[dict, bytes, int]:
+    """-> (tài liệu, PDF, revision) của liên kết tải; ghi nhật ký tải xuống."""
+    parts = token.split(".")
+    if (
+        len(parts) != 4
+        or not storage.DOC_ID_RE.match(parts[0])
+        or not parts[1].isdigit()
+        or not parts[2].isdigit()
+    ):
+        raise not_found("Liên kết tải không hợp lệ")
+    doc_id, revision, expires = parts[0], int(parts[1]), int(parts[2])
+    if not hmac.compare_digest(parts[3], _file_link_sig(doc_id, revision, expires)):
+        raise not_found("Liên kết tải không hợp lệ")
+    if expires <= _now().timestamp():
+        raise ApiError(410, "link_expired", "Liên kết tải đã hết hạn — tải lại qua API")
+    owner = await db.system_fetchone("SELECT org_id FROM documents WHERE id = %s", (doc_id,))
+    if owner is None:
+        raise not_found("Không tìm thấy tài liệu")
+    async with db.transaction(org_id=owner["org_id"]) as conn:
+        doc = await _load_by_id(conn, doc_id)
+        data, served = await revision_file(doc, revision)
+        await audit.append(
+            conn, doc_id, "document.downloaded", "file_link", {"revision": served}, ip=ip, user_agent=user_agent
+        )
+    return doc, data, served
+
+
 async def _notify_active(conn: db.Conn, doc_id: str, base_url: str) -> None:
     """Email mời cho nhóm đang tới lượt mà chưa được báo."""
     doc = await _load_by_id(conn, doc_id)
@@ -845,7 +893,9 @@ async def _complete_if_done(conn: db.Conn, doc_id: str, base_url: str) -> None:
     )
     await audit.append(conn, doc_id, "document.completed", "system")
     doc = await _load_by_id(conn, doc_id)
-    await webhooks.enqueue(conn, doc["org_id"], "document.completed", await _event_payload(conn, doc_id))
+    payload = await _event_payload(conn, doc_id)
+    payload["file"] = file_link(base_url, doc)
+    await webhooks.enqueue(conn, doc["org_id"], "document.completed", payload)
     for recipient in recipients:
         await mailer.enqueue(
             conn,
