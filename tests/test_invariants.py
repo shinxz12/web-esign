@@ -481,3 +481,38 @@ def test_finding_17_partner_on_behalf_of_rate_limit_per_tenant() -> None:
     assert limiter.hit(key1, per_minute=60, burst=1) is None
     assert limiter.hit(key1, per_minute=60, burst=1) is not None
     assert limiter.hit(key2, per_minute=60, burst=1) is None
+
+
+# --------------------------------------------------------------------------
+# Ô ký đặt sẵn: người ký được kéo dời, không được đổi trang hay kích thước
+# --------------------------------------------------------------------------
+
+
+_DOC = {"page_count": 2}
+_FIXED = {"field_page": 1, "field_box": [154, 646, 314, 706]}
+
+
+def test_o_ky_dat_san_khong_gui_vi_tri_thi_giu_nguyen() -> None:
+    from app.signflow import _placement
+
+    assert _placement(_DOC, _FIXED, None, None) == (1, (154, 646, 314, 706))
+
+
+def test_o_ky_dat_san_keo_doi_cung_trang_cung_co_thi_nhan() -> None:
+    from app.signflow import _placement
+
+    assert _placement(_DOC, _FIXED, 1, (118, 640, 278, 700)) == (1, (118, 640, 278, 700))
+
+
+def test_o_ky_dat_san_doi_trang_bi_tu_choi() -> None:
+    from app.signflow import _placement
+
+    with pytest.raises(ApiError):
+        _placement(_DOC, _FIXED, 0, (118, 640, 278, 700))
+
+
+def test_o_ky_dat_san_doi_kich_thuoc_bi_tu_choi() -> None:
+    from app.signflow import _placement
+
+    with pytest.raises(ApiError):
+        _placement(_DOC, _FIXED, 1, (118, 640, 400, 760))

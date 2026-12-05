@@ -468,6 +468,12 @@ h3 {
   cursor: default;
   border: 2px solid var(--accent);
 }
+.sig-box.fixed.target {
+  cursor: grab;
+}
+.sig-box.fixed.target.dragging {
+  cursor: grabbing;
+}
 .sig-box.ghost {
   pointer-events: none;
   opacity: 0.75;

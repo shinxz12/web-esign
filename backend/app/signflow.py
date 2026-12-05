@@ -34,7 +34,8 @@ class SignRequest(BaseModel):
     # agent của máy đó. Mã ghép cặp chỉ còn là đường dự phòng.
     agent_code: str | None = Field(default=None, min_length=4, max_length=16)
     cert_id: str = Field(min_length=1, max_length=200)
-    # Bỏ qua khi người gửi đã đặt sẵn ô ký cho người nhận này.
+    # Ô ký người gửi đặt sẵn: bỏ trống để ký đúng chỗ đó, hoặc gửi ô đã kéo
+    # dời (cùng trang, cùng kích thước).
     page: int | None = Field(default=None, ge=0)
     box: tuple[float, float, float, float] | None = None
     check_mark: bool = True
@@ -48,9 +49,23 @@ class SignRequest(BaseModel):
 def _placement(
     doc: dict, recipient: dict, page: int | None, box: tuple[float, float, float, float] | None
 ) -> tuple[int, tuple[float, float, float, float]]:
-    """Ô ký người gửi đặt sẵn thắng mọi thứ trình duyệt gửi lên."""
+    """Ô ký người gửi đặt sẵn cố định trang và kích thước; người ký chỉ được kéo dời."""
     if recipient["field_page"] is not None:
-        return recipient["field_page"], tuple(recipient["field_box"])  # type: ignore[return-value]
+        field_page = recipient["field_page"]
+        field_box = tuple(recipient["field_box"])
+        if box is None:
+            return field_page, field_box  # type: ignore[return-value]
+        if page is not None and page != field_page:
+            raise bad_request("invalid_field", "Ô ký đặt sẵn chỉ được dời trong cùng trang")
+        # Trình duyệt làm tròn toạ độ khi kéo: lệch tối đa 1pt mỗi chiều.
+        same_size = (
+            abs((box[2] - box[0]) - (field_box[2] - field_box[0])) <= 1
+            and abs((box[3] - box[1]) - (field_box[3] - field_box[1])) <= 1
+        )
+        if not same_size:
+            raise bad_request("invalid_field", "Không được đổi kích thước ô ký đặt sẵn")
+        documents.FieldSpec(page=field_page, box=box)
+        return field_page, box
     if page is None or box is None:
         raise bad_request("missing_placement", "Chưa chọn vị trí ô ký")
     if page >= doc["page_count"]:

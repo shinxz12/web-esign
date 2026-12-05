@@ -469,7 +469,7 @@ function applyTurn() {
           state.fixedField = true;
           state.box = { page: r.field.page, rect: r.field.box };
           ui.fieldFixedNotice.hidden = false;
-          ui.fieldFixedNotice.textContent = `Vị trí ô ký đã được chỉ định sẵn tại trang ${r.field.page + 1} của tài liệu.`;
+          ui.fieldFixedNotice.textContent = `Vị trí ô ký đã được chỉ định sẵn tại trang ${r.field.page + 1} của tài liệu. Ô lệch thì kéo để căn chỉnh lại.`;
           ui.sizeControlGroup.hidden = true;
           ui.stepPlace.hidden = true;
           ui.btnPlace.hidden = true;
@@ -501,7 +501,7 @@ function applyTurn() {
           state.fixedField = true;
           state.box = { page: r.field.page, rect: r.field.box };
           ui.fieldFixedNotice.hidden = false;
-          ui.fieldFixedNotice.textContent = `Vị trí ô ký đã được chỉ định sẵn tại trang ${r.field.page + 1} của tài liệu.`;
+          ui.fieldFixedNotice.textContent = `Vị trí ô ký đã được chỉ định sẵn tại trang ${r.field.page + 1} của tài liệu. Ô lệch thì kéo để căn chỉnh lại.`;
           ui.sizeControlGroup.hidden = true;
           ui.btnPlace.hidden = true;
           ui.btnClearBox.hidden = true;
@@ -905,7 +905,7 @@ function drawBox() {
   const isHandwritten = state.recipient?.method === "handwritten";
   div.appendChild(isHandwritten ? previewHandwriteNode() : previewNode());
 
-  if (!state.fixedField) {
+  if (!state.fixedField || isPendingTarget) {
     div.appendChild(handleNode());
     attachDrag(div, item);
   }
@@ -923,7 +923,7 @@ function handleNode() {
 
 function attachDrag(div, item) {
   div.addEventListener("pointerdown", (event) => {
-    if (state.placing || state.fixedField) return;
+    if (state.placing) return;
     event.preventDefault();
     event.stopPropagation();
     div.setPointerCapture(event.pointerId);
@@ -1066,7 +1066,7 @@ function updateBoxInfo() {
       "muted",
     );
   } else if (state.fixedField) {
-    setStatus(ui.boxInfo, "", "muted");
+    setStatus(ui.boxInfo, "Ô ký đã được đặt sẵn. Có thể kéo ô (hoặc dùng phím mũi tên) để căn chỉnh lại trong cùng trang.", "ok");
   } else {
     setStatus(
       ui.boxInfo,
@@ -1454,7 +1454,7 @@ async function sign() {
       check_mark: ui.check.checked,
       use_logo: state.hasLogo,
     };
-    if (!state.fixedField) {
+    if (state.box) {
       payload.page = state.box.page;
       payload.box = state.box.rect;
     }
@@ -1494,7 +1494,7 @@ async function handwrite() {
   try {
     const image = uploadedImage || padCanvas.toDataURL("image/png");
     const payload = { image };
-    if (!state.fixedField && state.box) {
+    if (state.box) {
       payload.page = state.box.page;
       payload.box = state.box.rect;
     }
@@ -1769,7 +1769,7 @@ ui.size.addEventListener("change", () => {
 
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && state.placing) enablePlacing(false);
-  if (!state.box || state.placing || state.fixedField) return;
+  if (!state.box || state.placing || !state.turn?.can_act) return;
   const step = e.shiftKey ? 10 : 1;
   const delta = {
     ArrowLeft: [-step, 0],
@@ -1780,7 +1780,7 @@ document.addEventListener("keydown", (e) => {
   if (!delta || e.target.matches("input, select, textarea")) return;
   e.preventDefault();
   const item = state.pages[state.box.page];
-  const [w, h] = boxSize();
+  const [w, h] = [state.box.rect[2] - state.box.rect[0], state.box.rect[3] - state.box.rect[1]];
   state.box.rect = clampRect(
     item,
     state.box.rect[0] + delta[0],

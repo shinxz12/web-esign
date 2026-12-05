@@ -342,18 +342,25 @@ def test_tu_choi_dung_ca_tai_lieu(lab, api, pdf):
     assert meta["recipients"][0]["decline_reason"] == "Sai điều khoản thanh toán"
 
 
-def test_o_ky_dat_san_thang_vi_tri_trinh_duyet_gui(lab, api, pdf):
-    """Hệ thống tích hợp đặt ô ký; trình duyệt không dời được nó đi chỗ khác."""
+def test_o_ky_dat_san_chi_keo_doi_trong_cung_trang_cung_kich_thuoc(lab, api, pdf):
+    """Người ký kéo dời được ô đặt sẵn, nhưng không chuyển trang hay đổi cỡ."""
     field = {"page": 0, "box": [300, 100, 465, 190]}
     doc = create_document(api, pdf, [{**SIGNER_A, "field": field}])
+    client = lab.main.client()
 
-    status, body = sign(lab.main.client(), invite_path(doc, 0), "111111", BOX_LEFT, page=1)
+    status, body = sign(client, invite_path(doc, 0), "111111", BOX_LEFT, page=1)
+    assert status == 400 and body["code"] == "invalid_field"
+    status, body = sign(client, invite_path(doc, 0), "111111", [60, 100, 300, 190], page=0)
+    assert status == 400 and body["code"] == "invalid_field"
+
+    moved = [60, 120, 225, 210]
+    status, body = sign(client, invite_path(doc, 0), "111111", moved, page=0)
     assert status == 200, body
     assert body["recipient"]["signature"]["page"] == 0
 
     signed = api.download(f"/v1/documents/{doc['id']}/file")
     rect = [float(v) for v in _reader(signed).embedded_signatures[0].sig_field["/Rect"]]
-    assert rect == pytest.approx(field["box"])
+    assert rect == pytest.approx(moved)
 
 
 def test_ho_so_dat_san_khong_hop_le_bi_chan_khi_tao(api, pdf):
