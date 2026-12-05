@@ -15,14 +15,16 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hashlib
 import logging
 import os
 import pathlib
+import re
 
 from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -56,6 +58,36 @@ logging.getLogger("uvicorn.access").addFilter(RedactSecrets())
 logger = logging.getLogger("websigner")
 
 WEB_DIR = pathlib.Path(__file__).resolve().parents[2] / "web"
+
+
+def _asset_version() -> str:
+    """Băm nội dung HTML/JS/CSS của ứng dụng: đổi mã nguồn là đổi URL tài nguyên.
+
+    Cloudflare áp Browser Cache TTL (4 giờ) đè lên ``Cache-Control`` của origin cho
+    .js/.css, nên chỉ URL mới mới chắc chắn tới được trình duyệt sau deploy.
+    """
+    digest = hashlib.sha256()
+    for path in sorted(WEB_DIR.rglob("*")):
+        if path.suffix in (".html", ".js", ".css") and "vendor" not in path.relative_to(WEB_DIR).parts:
+            digest.update(str(path.relative_to(WEB_DIR)).encode())
+            digest.update(path.read_bytes())
+    return digest.hexdigest()[:12]
+
+
+ASSET_VERSION = _asset_version()
+_ASSET_REF = re.compile(r'(src|href)="/([\w./-]+\.(?:js|css))"')
+
+
+def _versioned_html(name: str) -> str:
+    """HTML trỏ JS/CSS vào ``/_v/<phiên bản>/…``; import tương đối của module ES
+    (``./dashboard/api.js``) tự nằm dưới cùng tiền tố nên cũng đổi theo."""
+    html = (WEB_DIR / name).read_text(encoding="utf-8")
+    return _ASSET_REF.sub(rf'\1="/_v/{ASSET_VERSION}/\2"', html)
+
+
+_INDEX_HTML = _versioned_html("index.html")
+_SIGN_HTML = _versioned_html("sign.html")
+_assets = StaticFiles(directory=WEB_DIR)
 
 
 @contextlib.asynccontextmanager
@@ -181,7 +213,7 @@ async def healthz() -> dict:
 
 
 @app.get("/s/{token}", include_in_schema=False)
-async def signer_page(token: str) -> FileResponse:
+async def signer_page(token: str) -> HTMLResponse:
     """Trang ký dành cho người nhận — token đọc từ đường dẫn ở phía trình duyệt.
 
     Chỉ origin mà tổ chức gửi tài liệu đã khai mới nhúng được trang này vào
@@ -191,7 +223,25 @@ async def signer_page(token: str) -> FileResponse:
     headers = {"Cache-Control": "no-store", "Content-Security-Policy": csp(origins)}
     if not origins:
         headers["X-Frame-Options"] = "DENY"
-    return FileResponse(WEB_DIR / "sign.html", headers=headers)
+    return HTMLResponse(_SIGN_HTML, headers=headers)
+
+
+@app.get("/", include_in_schema=False)
+@app.get("/index.html", include_in_schema=False)
+async def dashboard_page() -> HTMLResponse:
+    return HTMLResponse(_INDEX_HTML, headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/_v/{version}/{path:path}", include_in_schema=False)
+async def versioned_asset(request: Request, version: str, path: str) -> Response:
+    """JS/CSS theo phiên bản nội dung: URL đổi mỗi lần mã đổi nên cache vĩnh viễn được.
+    Trang cũ còn mở sau deploy vẫn tải được (nhận bản hiện tại, không cache lâu)."""
+    response = await _assets.get_response(path, request.scope)
+    if response.status_code == 200:
+        response.headers["Cache-Control"] = (
+            "public, max-age=31536000, immutable" if version == ASSET_VERSION else "no-cache"
+        )
+    return response
 
 
 app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")
