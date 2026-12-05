@@ -113,6 +113,11 @@ class SecurityHeaders:
                     extra[b"cross-origin-opener-policy"] = b"same-origin"
                 if path.startswith(("/api/", "/v1/")):
                     extra[b"cache-control"] = b"no-store"
+                elif not path.startswith("/vendor/"):
+                    # HTML/JS/CSS của ứng dụng: luôn hỏi lại bằng ETag (304 nếu không đổi).
+                    # Thiếu header thì Cloudflare gắn max-age=14400 và trình duyệt chạy
+                    # module ES cũ tới 4 giờ sau mỗi lần deploy.
+                    extra[b"cache-control"] = b"no-cache"
                 if scope.get("scheme") == "https":
                     extra[b"strict-transport-security"] = b"max-age=31536000"
 
